@@ -5,21 +5,26 @@ description: Crée un court dessin animé vertical en français (style JC Toon :
 
 # JC Toon : idée → script → voix off → dessin animé fini
 
-JC Toon est le moteur de dessins animés de **JC Digital**, écrit entièrement par nous (aucun code tiers à part three.js et Playwright, sous licence MIT).
+JC Toon est le moteur de dessins animés de **JC Digital**, écrit entièrement par nous (aucun code tiers à part three.js, inclus, et Playwright, tous deux sous licence MIT).
 Le style : personnages 2D à tête en forme de galet, grands yeux avec reflet, contour brun-noir plus épais côté ombre, tissus wax, dans un monde 3D coloré (latérite, cases en banco, chaume, baobabs, marchés) avec contours à l'encre, flou de profondeur et caméras qui glissent.
 Vidéo verticale 1080x1920, 30 images/s, d'exactement la durée de la voix off. Musique afro 12/8 et bruitages synthétisés, à 50 % du niveau de la voix.
 
 **Langue** : tout en français (idées, script, messages, plan, textes du décor). Public : francophones d'Afrique de l'Ouest et centrale en priorité.
 
 ## Mise en place (une fois par session)
-Le code vit dans le dépôt GitHub du skill. Si `web/moteur.js` n'est pas à côté de ce SKILL.md :
-```bash
-git clone --depth 1 https://github.com/jcdigital45/jc-toon.git ~/jc-toon && cd ~/jc-toon && npm install
-```
-Prérequis : Node 22+, Python 3 avec numpy + scipy + Pillow, ffmpeg, un Chromium pour Playwright.
-- Si `PLAYWRIGHT_BROWSERS_PATH` existe déjà (navigateurs préinstallés), installer la version de `playwright-core` qui correspond à ces navigateurs.
-- Sinon : `npx playwright install chromium`.
+Ce skill marche avec tout assistant qui peut lancer du code (Claude, Claude Code, Gemini en mode Tâche, Gemini CLI…).
+Le code se trouve à côté de ce SKILL.md, dans le zip `jc-toon-kit.zip`, ou sur GitHub :
+- zip fourni : le décompresser et travailler dans le dossier `jc-toon/` obtenu ;
+- sinon : `git clone --depth 1 https://github.com/jcdigital45/jc-toon.git && cd jc-toon`.
+three.js est déjà inclus (`web/three/`) : aucun téléchargement n'est nécessaire pour le moteur.
+
+Outils à vérifier, dans cet ordre :
+- Python 3 avec numpy, scipy, Pillow (`pip install numpy scipy pillow` s'il en manque) et ffmpeg.
+- Rendu des images, au choix :
+  - **Python** : `python3 rendu.py …` (module `playwright` ; s'il manque : `pip install playwright` puis `python3 -m playwright install chromium`) ;
+  - **Node** : `npm install` puis `node rendu.mjs …` (mêmes arguments).
 - Le rendu se fait en WebGL logiciel (SwiftShader) : aucune carte graphique nécessaire. Environ 1 s par image en 720 px de large, 2 à 4 s en 1080.
+- Si l'environnement a peu de temps ou de puissance : rendre en `LARG=720`, c'est déjà net sur téléphone.
 
 Chaque nouveau dessin animé = un nouveau fichier `web/histoires/<nom>.js` (copier `web/histoires/test.js`), une bande son dans `son/`, et un dossier `out/<nom>/`.
 
@@ -29,7 +34,7 @@ Chaque nouveau dessin animé = un nouveau fichier `web/histoires/<nom>.js` (copi
 - Pas de sous-titres sauf demande. Le texte du décor (enseignes, inscriptions) est en français, lisible, jamais en miroir.
 - Ne jamais modifier la voix. L'image est calée sur elle : chaque réaction visuelle arrive 0 à 3 images avant son mot.
 - Niveaux : musique à −6 dB du volume de la voix, bruitages à −6 dB avec crêtes plafonnées. Toujours mixer avec `son/mix.py`.
-- Liste de tâches visible. Envoyer une planche d'images fixes avant le long rendu.
+- Tenir l'utilisateur informé (liste de tâches si l'assistant en a une). Lui montrer une planche d'images fixes avant le long rendu.
 
 ## Étape 1 : point de départ
 Si une voix off est jointe, aller à l'étape 4. Sinon demander : **« Tu pars d'où ? »**
@@ -56,7 +61,7 @@ Tout faire sans s'arrêter ; une question seulement si le minutage est impossibl
 ### 4.1 Minutage
 `python3 minutage.py voix.mp3 script.txt --sortie out/<nom>/travail` → `phrases.json`, `mots.json` (secondes + images).
 Comptage de syllabes français (e muet, -ent des verbes, élisions, é en hiatus). Vérifier que les fins de phrase tombent sur les pauses. Nombre d'images = round(durée × 30).
-Sans script, le demander : Claude ne peut pas écouter l'audio.
+Sans script, le demander : le minutage se fait à partir du texte (un assistant capable de transcrire l'audio peut aussi s'en servir pour vérifier).
 
 ### 4.2 Plan de tournage (`out/<nom>/PLAN.md` avant le code)
 Une ligne par plan : images, mots, décor, lumière, caméra, personnages (pose, visage), effets, bruitages.
@@ -86,7 +91,7 @@ Acteurs : `{ id, def, x, z, y?, pose, echelle?, miroir?, penche?, rapproche?, vi
 - `rapproche` (mètres) : avance la carte vers la caméra quand elle touche un mur (0,3 à 0,9).
 
 Nouveaux personnages (`troupe.js`) : `{ nom, role, peau (PEAUX.*), gabarit (adulte | fort | mince | enfant), coupe (rase | afro | tresses), cheveux, blanc, barbe ("blanche" ou couleur), barbeLongue, moustache, coiffe (foulard | kufi | chechia | casquette | paille), coiffeCouleur, coiffeWax, coiffeBrod, charge ("bassine"), tenue: { type (boubou | robe | jupe | chemise), haut, waxHaut, wax, bas ("short"), couleurBas, manches (courtes | longues | larges), col (chemise | rond), brod, liseré, ceinture, poches, bandes, logo, chaussures (sandales | pieds | baskets | couleur) }, accessoire (canne | houe | telephone | cartable | fusil | livre), mainAccessoire ("g" | "d") }`.
-Nouveaux vêtements, coiffes, accessoires : les dessiner dans `personnages.js`, dans le même style (fonction `forme` = contour épais côté ombre + croissant d'ombre). Vérifier avec la planche : `node capture.mjs planche.html out/planche.png`.
+Nouveaux vêtements, coiffes, accessoires : les dessiner dans `personnages.js`, dans le même style (fonction `forme` = contour épais côté ombre + croissant d'ombre). Vérifier avec la planche : `python3 rendu.py --page planche.html out/planche.png` (ou `node capture.mjs planche.html out/planche.png`).
 
 Effets 2D : `{ type: poussiere | etoile | coeur | goutte | zzz | choc | point | question, x, y, z, taille, rot }`.
 
@@ -96,7 +101,7 @@ Caméra (`mouvement.js`) : `camera(cles, f, { secousses })` avec des clés `{ f,
 - Flou : `{ focus: distance au visage, force: 8-14 }` sur gros plans et plans moyens ; 0 sur les plans larges.
 
 ### 4.4 Contrôle visuel
-`LARG=540 node rendu.mjs <nom> out/<nom>/fixes "5,40,90,..."` (milieu de chaque plan + moments clés) puis `python3 planche_images.py out/<nom>/fixes out/<nom>/planche.jpg 4 400`. Regarder la planche et corriger :
+`LARG=540 python3 rendu.py <nom> out/<nom>/fixes "5,40,90,..."` (ou `node rendu.mjs`, mêmes arguments) (milieu de chaque plan + moments clés) puis `python3 planche_images.py out/<nom>/fixes out/<nom>/planche.jpg 4 400`. Regarder la planche et corriger :
 - cadre vertical étroit : à 4 m avec fov 40, la largeur visible n'est que de ±0,8 m → échelonner les personnages en profondeur ;
 - objets devant les visages, caméra dans un mur ou un arbre, premier plan à moins de 2 m ;
 - grandes ombres sans objet visible (déplacer le soleil : `az` dans `LUMIERES`) ;
@@ -109,10 +114,10 @@ Envoyer la planche à l'utilisateur avec un résumé des plans, puis lancer le r
 Figer le minutage de l'image avant le son : tout changement de minutage oblige à refaire le son.
 
 ### 4.6 Rendu et finition
-- Rendu en arrière-plan avec reprise : `for i in 1 2 3 4 5 6; do RESUME=1 LARG=1080 node rendu.mjs <nom> out/<nom>/images "0-<N-1>" && break; done`. Rester dans le tour jusqu'à la fin (attentes de ≤ 10 min qui affichent le nombre d'images).
+- Rendu en arrière-plan avec reprise : `for i in 1 2 3 4 5 6; do RESUME=1 LARG=1080 python3 rendu.py <nom> out/<nom>/images "0-<N-1>" && break; done` (ou `node rendu.mjs`). Rester sur la tâche jusqu'à la fin et suivre le nombre d'images rendues. Si l'environnement coupe les longues commandes, rendre par tranches (`"0-149"`, puis `"150-299"`…) : `RESUME=1` reprend où ça s'est arrêté.
 - Après correction d'un plan, supprimer seulement ses images et relancer avec `RESUME=1`.
 - `bash finition.sh out/<nom>/images out/<nom>/mix.wav out/<nom>/<nom>.mp4 "Titre"` : encodage H.264, détection d'images noires et de passages figés (≥ 0,4 s), volume, planche de contrôle. Corriger tout passage figé (ajouter une poussée de caméra) et re-rendre ses images.
-- Livrer le MP4 avec SendUserFile et une ligne par plan. Proposer des sous-titres, des retouches ou l'idée suivante.
+- Livrer le MP4 à l'utilisateur (avec l'outil d'envoi de fichiers de l'assistant ou un lien de téléchargement) et une ligne par plan. Proposer des sous-titres, des retouches ou l'idée suivante.
 
 ## Pièges connus du moteur
 - La passe d'encre lit une cible normale + distance : monde = (normale, distance), cartes = (0, −distance), ciel = 0. Les cartes ne sont jamais encrées par le monde (elles ont leur propre contour).

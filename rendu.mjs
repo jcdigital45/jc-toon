@@ -18,7 +18,7 @@ const three = path.resolve(path.dirname(new URL(import.meta.url).pathname), "nod
 const types = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg" };
 const serveur = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
-  p = p.startsWith("/three/") ? path.join(three, p.slice(7)) : path.join(racine, p);
+  p = path.join(racine, p); // three.js est fourni dans web/three/
   fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": types[path.extname(p)] || "application/octet-stream" }); res.end(d); });
 }).listen(0);
 const nav = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

@@ -7,7 +7,7 @@ import { chromium } from "playwright-core";
 const racine = path.resolve("web"), types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg" };
 const serveur = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
-  if (p.startsWith("/three/")) p = path.resolve("node_modules/three/build", p.slice(7)); else p = path.join(racine, p);
+  p = path.join(racine, p); // three.js est fourni dans web/three/
   fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": types[path.extname(p)] || "application/octet-stream" }); res.end(d); });
 }).listen(0);
 const port = serveur.address().port;
